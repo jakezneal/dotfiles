@@ -25,18 +25,18 @@ DRY_RUN=0
 
 for arg in "$@"; do
     case "$arg" in
-        --core-only|--no-extended) EXTENDED=0 ;;
+        --core-only | --no-extended) EXTENDED=0 ;;
         --extended) EXTENDED=1 ;;
-        --risk|--enable-risky) RISK=1 ;;
+        --risk | --enable-risky) RISK=1 ;;
         --dry-run) DRY_RUN=1 ;;
-        -h|--help)
+        -h | --help)
             sed -n '1,80p' "$0"
             exit 0
             ;;
         *)
-        echo "Unknown arg: $arg"
-        exit 1
-        ;;
+            echo "Unknown arg: $arg"
+            exit 1
+            ;;
     esac
 done
 
@@ -66,7 +66,7 @@ as_user() {
         printf '%q ' "$@"
         printf '\n'
     else
-       /bin/launchctl asuser "$CURRENT_UID" sudo -u "$CURRENT_USER" "$@"
+        /bin/launchctl asuser "$CURRENT_UID" sudo -u "$CURRENT_USER" "$@"
     fi
 }
 
@@ -74,21 +74,21 @@ as_user() {
 # Helpers
 ###############################################################################
 set_default_browser_bundleid() {
-  local bundle_id="$1"
-  local ls_plist="${HOME}/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"
+    local bundle_id="$1"
+    local ls_plist="${HOME}/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"
 
-  run mkdir -p "$(dirname "$ls_plist")"
-  # Create if missing (best-effort)
-  if [[ ! -f "$ls_plist" ]]; then
-    run /usr/bin/plutil -create binary1 "$ls_plist" || true
-  fi
+    run mkdir -p "$(dirname "$ls_plist")"
+    # Create if missing (best-effort)
+    if [[ ! -f "$ls_plist" ]]; then
+        run /usr/bin/plutil -create binary1 "$ls_plist" || true
+    fi
 
-  if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "[dry-run] python3: set LSHandlers for http/https => $bundle_id"
-    return 0
-  fi
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "[dry-run] python3: set LSHandlers for http/https => $bundle_id"
+        return 0
+    fi
 
-  /usr/bin/python3 - <<'PY' "$ls_plist" "$bundle_id"
+    /usr/bin/python3 - "$ls_plist" "$bundle_id" <<'PY'
 import sys, plistlib, os
 
 path = sys.argv[1]
@@ -131,7 +131,7 @@ disable_symbolic_hotkey() {
         return 0
     fi
 
-    /usr/bin/python3 - <<'PY' "$plist" "$id"
+    /usr/bin/python3 - "$plist" "$id" <<'PY'
 import sys, plistlib, os
 path = sys.argv[1]
 hotkey_id = str(int(sys.argv[2]))

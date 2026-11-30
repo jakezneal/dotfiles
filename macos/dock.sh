@@ -4,16 +4,14 @@
 # App groups
 ###############################################################################
 productivity=(
-    "Canary Mail"
+    "Mail"
     "Notion Calendar"
     "Slack"
-    "Microsoft Teams"
-    "1Password"
-    "ChatGPT"
+    "Claude"
 )
 
 misc=(
-    "Arc"
+    "Zen"
     "Spotify"
 )
 
@@ -23,11 +21,11 @@ design=(
 
 development=(
     "Visual Studio Code"
-    "Warp"
+    "Ghostty"
     "GitHub Desktop"
     "TablePlus"
     "Postman"
-    "Bruno"
+    "OrbStack"
 )
 
 DOCK_GROUPS=("productivity" "misc" "design" "development")
@@ -41,14 +39,19 @@ group_count=${#DOCK_GROUPS[@]}
 group_idx=0
 
 for group_name in "${DOCK_GROUPS[@]}"; do
-    group_idx=$(( group_idx + 1 ))
+    group_idx=$((group_idx + 1))
     group_added=0
     group_last=""
     eval 'apps=("${'"$group_name"'[@]}")'
 
+    # shellcheck disable=SC2154
     for app in "${apps[@]}"; do
-        if [[ -d "/Applications/${app}.app" ]]; then
-            dockutil --no-restart --add "/Applications/${app}.app"
+        app_path=""
+        for dir in /Applications /System/Applications; do
+            [[ -d "${dir}/${app}.app" ]] && app_path="${dir}/${app}.app" && break
+        done
+        if [[ -n "$app_path" ]]; then
+            dockutil --no-restart --add "$app_path"
             group_added=1
             group_last="$app"
         fi

@@ -3,13 +3,8 @@
 
 set -euo pipefail
 
-run() {
-    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        echo "[dry-run] $*"
-    else
-        "$@"
-    fi
-}
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 run brew update
 run brew upgrade
@@ -19,7 +14,7 @@ if [[ -n "${SELECTED_FORMULAE:-}" ]]; then
     while IFS= read -r formula; do
         [[ -z "$formula" ]] && continue
         run brew install "$formula"
-    done <<< "$SELECTED_FORMULAE"
+    done <<<"$SELECTED_FORMULAE"
 fi
 
 # --- Casks ---
@@ -27,5 +22,5 @@ if [[ -n "${SELECTED_CASKS:-}" ]]; then
     while IFS= read -r cask; do
         [[ -z "$cask" ]] && continue
         run brew install --cask --appdir="/Applications" "$cask"
-    done <<< "$SELECTED_CASKS"
+    done <<<"$SELECTED_CASKS"
 fi

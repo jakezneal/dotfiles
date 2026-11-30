@@ -17,13 +17,8 @@ done
 
 export DRY_RUN
 
-run() {
-    if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "[dry-run] $*"
-    else
-        "$@"
-    fi
-}
+# shellcheck source=lib.sh
+source "$DOTFILES_DIR/scripts/lib.sh"
 
 ###############################################################################
 # 1. Homebrew
@@ -31,16 +26,17 @@ run() {
 if ! command -v brew &>/dev/null; then
     echo "Installing Homebrew…"
     if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo '[dry-run] /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+        # shellcheck disable=SC2016  # literal command text, intentionally unexpanded
+        echo '[dry-run] /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/scripts/HEAD/install.sh)"'
     else
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/scripts/HEAD/install.sh)"
     fi
 fi
 
 ###############################################################################
 # 2. Bootstrap required tools (gum for prompts, dockutil for dock)
 ###############################################################################
-source "$DOTFILES_DIR/install/packages.sh"
+source "$DOTFILES_DIR/scripts/packages.sh"
 
 for pkg in gum "${REQUIRED_FORMULAE[@]}"; do
     brew list "$pkg" &>/dev/null || brew install "$pkg"
@@ -57,13 +53,14 @@ pick_packages() {
     eval 'local items=("${'"$arr_name"'[@]}")'
 
     if [[ "$NON_INTERACTIVE" -eq 1 ]]; then
+        # shellcheck disable=SC2154  # items is created by the eval above
         PICKED="$(printf '%s\n' "${items[@]}")"
         return
     fi
 
     local choice
-    choice="$(printf '%s\n' "All" "None" "${items[@]}" \
-        | gum choose --no-limit --header "$header" --height $(( ${#items[@]} + 4 )))"
+    choice="$(printf '%s\n' "All" "None" "${items[@]}" |
+        gum choose --no-limit --header "$header" --height $((${#items[@]} + 4)))"
 
     # Parse selection
     if echo "$choice" | grep -qx "All"; then
@@ -90,6 +87,7 @@ pick_group() {
     # Build display list
     local display_names=()
     local brew_names=()
+    # shellcheck disable=SC2154  # opts is created by the eval above
     for entry in "${opts[@]}"; do
         brew_names+=("${entry%%:*}")
         display_names+=("${entry#*:}")
@@ -102,8 +100,8 @@ pick_group() {
     fi
 
     local choice
-    choice="$(printf '%s\n' "${display_names[@]}" "None" \
-        | gum choose --header "$label" --height $(( ${#display_names[@]} + 3 )))"
+    choice="$(printf '%s\n' "${display_names[@]}" "None" |
+        gum choose --header "$label" --height $((${#display_names[@]} + 3)))"
 
     if [[ "$choice" == "None" ]]; then
         GROUP_PICK=""
@@ -137,7 +135,7 @@ pick_packages "Select casks to install" CASKS
 SELECTED_CASKS="$PICKED"
 
 # Either/or groups
-for group in "${CASK_GROUP_NAMES[@]}"; do
+for group in ${CASK_GROUP_NAMES[@]+"${CASK_GROUP_NAMES[@]}"}; do
     pick_group "$group"
     if [[ -n "$GROUP_PICK" ]]; then
         SELECTED_CASKS="$(printf '%s\n%s' "$GROUP_PICK" "$SELECTED_CASKS")"
@@ -154,8 +152,8 @@ else
         "Core only" \
         "Core + Extended" \
         "Core + Extended + Risky" \
-        "Skip" \
-        | gum choose --header "macOS defaults tier")"
+        "Skip" |
+        gum choose --header "macOS defaults tier")"
 fi
 
 ###############################################################################
@@ -187,7 +185,8 @@ fi
 # 7. Install packages
 ###############################################################################
 export SELECTED_FORMULAE SELECTED_CASKS
-. "$DOTFILES_DIR/install/brew.sh"
+. "$DOTFILES_DIR/scripts/brew.sh"
+. "$DOTFILES_DIR/scripts/node.sh"
 
 ###############################################################################
 # 8. Symlinks (always all)
@@ -195,7 +194,7 @@ export SELECTED_FORMULAE SELECTED_CASKS
 if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "[dry-run] source symlinks.sh"
 else
-    . "$DOTFILES_DIR/install/symlinks.sh"
+    . "$DOTFILES_DIR/scripts/symlinks.sh"
 fi
 
 ###############################################################################
@@ -203,7 +202,7 @@ fi
 ###############################################################################
 defaults_args=()
 case "$DEFAULTS_CHOICE" in
-    "Core only")      defaults_args=(--core-only) ;;
+    "Core only") defaults_args=(--core-only) ;;
     "Core + Extended") ;;
     "Core + Extended + Risky") defaults_args=(--risk) ;;
     "Skip")
