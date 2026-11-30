@@ -13,9 +13,9 @@ if [[ -x "$_brew" ]]; then
 fi
 unset _brew _brew_cache
 
-. $HOME/z.sh
+. "${ZDOTDIR:-$HOME}/z.sh"
 
-for file in ~/.{exports,aliases}; do
+for file in "${ZDOTDIR:-$HOME}"/.{exports,aliases}; do
 	[ -r "$file" ] && [ -f "$file" ] && source "$file";
 done;
 unset file;
@@ -42,7 +42,7 @@ if command -v starship >/dev/null 2>&1; then
 fi
 
 # Topic files (node, claude, jarvis, ...), loaded alphabetically
-for file in ~/.zsh.d/*.zsh(N); do
+for file in "${ZDOTDIR:-$HOME}"/.zsh.d/*.zsh(N); do
 	source "$file"
 done
 unset file

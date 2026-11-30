@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 BASH_SCRIPTS := $(shell find scripts macos -name '*.sh' -type f)
-ZSH_FILES := dots/.zshrc dots/.aliases dots/.exports $(wildcard dots/.zsh.d/*.zsh)
+ZSH_FILES := dots/.zshenv dots/.zshrc dots/.aliases dots/.exports $(wildcard dots/.zsh.d/*.zsh)
 
 .DEFAULT_GOAL := help
 .PHONY: help lint shellcheck zsh-syntax format format-check hooks
