@@ -14,6 +14,13 @@ Non-interactive (installs everything, no prompts):
 ./scripts/install.sh --non-interactive
 ```
 
+Link the dotfiles only (no packages, macOS defaults or Dock changes). Existing real files are
+backed up to `~/.dotfiles-backup/` first. Expects the repo at `~/dotfiles`:
+
+```
+bash ~/dotfiles/scripts/symlinks.sh
+```
+
 ## Development
 
 ```
