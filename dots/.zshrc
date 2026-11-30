@@ -13,21 +13,33 @@ if [[ -x "$_brew" ]]; then
 fi
 unset _brew _brew_cache
 
-# Cache starship init output — only regenerates when the binary changes
-_starship_cache="${XDG_CACHE_HOME:-$HOME/.cache}/starship-init.zsh"
-if [[ ! -f "$_starship_cache" || "$(command -v starship)" -nt "$_starship_cache" ]]; then
-	mkdir -p "${_starship_cache%/*}"
-	starship init zsh > "$_starship_cache"
-fi
-source "$_starship_cache"
-unset _starship_cache
-
 . $HOME/z.sh
 
 for file in ~/.{exports,aliases}; do
 	[ -r "$file" ] && [ -f "$file" ] && source "$file";
 done;
 unset file;
+
+# Keep PATH free of duplicate entries
+typeset -U path
+
+# Starship prompt. Loaded after .exports so ~/.local/bin is on PATH.
+# Cache starship init output. Regenerates when the binary changes or the cache is
+# missing/empty. Skipped entirely if starship is not installed.
+if command -v starship >/dev/null 2>&1; then
+	_starship_cache="${XDG_CACHE_HOME:-$HOME/.cache}/starship-init.zsh"
+	if [[ ! -s "$_starship_cache" || "$(command -v starship)" -nt "$_starship_cache" ]]; then
+		mkdir -p "${_starship_cache%/*}"
+		# Write to a temp file first so a failure never leaves an empty cache behind
+		if starship init zsh > "$_starship_cache.tmp" && [[ -s "$_starship_cache.tmp" ]]; then
+			mv "$_starship_cache.tmp" "$_starship_cache"
+		else
+			rm -f "$_starship_cache.tmp"
+		fi
+	fi
+	[[ -s "$_starship_cache" ]] && source "$_starship_cache"
+	unset _starship_cache
+fi
 
 # Topic files (node, claude, jarvis, ...), loaded alphabetically
 for file in ~/.zsh.d/*.zsh(N); do
