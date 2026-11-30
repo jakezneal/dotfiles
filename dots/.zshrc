@@ -9,7 +9,16 @@ unset _starship_cache
 
 . $HOME/z.sh
 
-for file in ~/.{exports,aliases,functions,extra}; do
+for file in ~/.{exports,aliases}; do
 	[ -r "$file" ] && [ -f "$file" ] && source "$file";
 done;
 unset file;
+
+# Topic files (node, claude, jarvis, ...), loaded alphabetically
+for file in ~/.zsh.d/*.zsh(N); do
+	source "$file"
+done
+unset file
+
+# Machine-specific or experimental settings (not tracked in this repo)
+[ -r ~/.zshrc.local ] && source ~/.zshrc.local

@@ -1,15 +1,5 @@
 export EDITOR=vim
 
-export NVM_DIR="$HOME/.nvm"
-
-# pnpm
-export PNPM_HOME="$HOME/Library/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
-esac
-# pnpm end
-
 LOCAL_BIN_EXPORT="/usr/local/bin"
 LOCAL_SBIN_EXPORT="/usr/local/sbin"
 COMPOSER_BIN_EXPORT="$HOME/.composer/vendor/bin"
