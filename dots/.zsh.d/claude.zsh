@@ -1,5 +1,7 @@
 # Launch Claude Code with a named account profile.
 # Profiles are the directories in ~/.claude/accounts/ (create one to add a profile).
+# If CLAUDE_CONFIG_DIR is already set (e.g. by an SSH profile) and no --profile is
+# given, that directory is used as is, with no prompt. --profile always overrides it.
 # Usage: cl [--profile <name>] [claude args...]
 cl() {
     local profile=""
@@ -12,6 +14,13 @@ cl() {
             *)           args+=("$1"); shift ;;
         esac
     done
+
+    # Already inside a profile (e.g. via SSH): use it without prompting
+    if [[ -z "$profile" && -n "$CLAUDE_CONFIG_DIR" && -d "$CLAUDE_CONFIG_DIR" ]]; then
+        echo "🚀 Launching Claude [${CLAUDE_CONFIG_DIR:t}]..."
+        command claude "${args[@]}"
+        return
+    fi
 
     local profiles=("$HOME"/.claude/accounts/*(N/:t))
     if [[ ${#profiles[@]} -eq 0 ]]; then
