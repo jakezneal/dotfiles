@@ -23,14 +23,17 @@ source "$DOTFILES_DIR/scripts/lib.sh"
 ###############################################################################
 # 1. Homebrew
 ###############################################################################
+load_brew_env || true
 if ! command -v brew &>/dev/null; then
     echo "Installing Homebrew…"
     if [[ "$DRY_RUN" -eq 1 ]]; then
         # shellcheck disable=SC2016  # literal command text, intentionally unexpanded
-        echo '[dry-run] /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/scripts/HEAD/install.sh)"'
+        echo '[dry-run] /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
     else
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/scripts/HEAD/install.sh)"
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     fi
+    # On Apple Silicon, brew is not on PATH until shellenv is loaded
+    load_brew_env || true
 fi
 
 ###############################################################################
