@@ -5,18 +5,28 @@
 Interactive setup (prompts for each step):
 
 ```
-./install/install.sh
+./scripts/install.sh
 ```
 
 Non-interactive (installs everything, no prompts):
 
 ```
-./install/install.sh --non-interactive
+./scripts/install.sh --non-interactive
 ```
+
+## Development
+
+```
+make hooks   # one-off: run the lint checks before every commit
+make lint    # shellcheck + shfmt + zsh syntax checks
+make format  # apply shfmt formatting
+```
+
+Machine-specific or experimental shell settings go in `~/.zshrc.local` (not tracked).
 
 ## Adding an either/or cask group
 
-To add a mutually exclusive set of casks (e.g. Docker Desktop vs OrbStack), edit `install/packages.sh`:
+To add a mutually exclusive set of casks (e.g. Docker Desktop vs OrbStack), edit `scripts/packages.sh`:
 
 1. Add the group name to `CASK_GROUP_NAMES`
 2. Define `CASK_GROUP_<NAME>_LABEL` (display header)
