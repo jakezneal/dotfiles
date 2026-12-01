@@ -185,8 +185,10 @@ if [[ "$CORE" -eq 1 ]]; then
     as_user defaults write NSGlobalDomain InitialKeyRepeat -int 15
 
     # Screenshots
-    run mkdir -p "${HOME}/Screenshots"
-    as_user defaults write com.apple.screencapture location -string "${HOME}/Screenshots"
+    # Saved to iCloud Drive so screenshots sync across Macs
+    screenshots_dir="${HOME}/Library/Mobile Documents/com~apple~CloudDocs/Screenshots"
+    run mkdir -p "${screenshots_dir}"
+    as_user defaults write com.apple.screencapture location -string "${screenshots_dir}"
     as_user defaults write com.apple.screencapture type -string "png"
     as_user defaults write com.apple.screencapture disable-shadow -bool true
 
