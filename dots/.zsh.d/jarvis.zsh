@@ -60,11 +60,15 @@ jarvis() {
         return 1
     fi
 
+    # Mosh starts the server over non-interactive ssh, which has a minimal PATH on macOS,
+    # so add the Homebrew locations (single quotes: $PATH must expand on the remote side)
+    local server='env PATH=/usr/local/bin:/opt/homebrew/bin:$PATH mosh-server'
+
     if [[ ${#args[@]} -gt 0 ]]; then
         echo "🔌 Running on Jarvis [$client] via Mosh..."
-        command mosh "jarvis-$client" -- "${args[@]}"
+        command mosh --server="$server" "jarvis-$client" -- "${args[@]}"
     else
         echo "🔌 Connecting to Jarvis [$client], tmux session '$session', via Mosh..."
-        command mosh "jarvis-$client" -- tmux new-session -A -s "$session"
+        command mosh --server="$server" "jarvis-$client" -- tmux new-session -A -s "$session"
     fi
 }
