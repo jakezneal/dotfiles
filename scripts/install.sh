@@ -3,9 +3,6 @@ set -euo pipefail
 
 DOTFILES_DIR=~/dotfiles
 
-###############################################################################
-# Flags
-###############################################################################
 NON_INTERACTIVE=0
 DRY_RUN=0
 for arg in "$@"; do
@@ -20,9 +17,6 @@ export DRY_RUN
 # shellcheck source=lib.sh
 source "$DOTFILES_DIR/scripts/lib.sh"
 
-###############################################################################
-# 1. Homebrew
-###############################################################################
 load_brew_env || true
 if ! command -v brew &>/dev/null; then
     echo "Installing Homebrew…"
@@ -36,18 +30,13 @@ if ! command -v brew &>/dev/null; then
     load_brew_env || true
 fi
 
-###############################################################################
-# 2. Bootstrap required tools (gum for prompts, dockutil for dock)
-###############################################################################
 source "$DOTFILES_DIR/scripts/packages.sh"
 
 for pkg in gum "${REQUIRED_FORMULAE[@]}"; do
     brew list "$pkg" &>/dev/null || brew install "$pkg"
 done
 
-###############################################################################
 # Helper: prompt for a list of items with All / None / Pick
-###############################################################################
 pick_packages() {
     local header="$1"
     local arr_name="$2"
@@ -65,7 +54,6 @@ pick_packages() {
     choice="$(printf '%s\n' "All" "None" "${items[@]}" |
         gum choose --no-limit --header "$header" --height $((${#items[@]} + 4)))"
 
-    # Parse selection
     if echo "$choice" | grep -qx "All"; then
         PICKED="$(printf '%s\n' "${items[@]}")"
     elif echo "$choice" | grep -qx "None"; then
@@ -75,9 +63,7 @@ pick_packages() {
     fi
 }
 
-###############################################################################
 # Helper: prompt for an either/or group (single-select)
-###############################################################################
 pick_group() {
     local group="$1"
     local label_var="CASK_GROUP_${group}_LABEL"
@@ -87,7 +73,6 @@ pick_group() {
 
     eval 'local opts=("${'"$opts_var"'[@]}")'
 
-    # Build display list
     local display_names=()
     local brew_names=()
     # shellcheck disable=SC2154  # opts is created by the eval above
@@ -111,7 +96,6 @@ pick_group() {
         return
     fi
 
-    # Map display name back to brew name
     for i in "${!display_names[@]}"; do
         if [[ "${display_names[$i]}" == "$choice" ]]; then
             GROUP_PICK="${brew_names[$i]}"
@@ -120,9 +104,6 @@ pick_group() {
     done
 }
 
-###############################################################################
-# 3. Select formulae
-###############################################################################
 pick_packages "Select formulae to install" FORMULAE
 SELECTED_FORMULAE="$PICKED"
 
@@ -131,9 +112,6 @@ for pkg in "${REQUIRED_FORMULAE[@]}"; do
     SELECTED_FORMULAE="$(printf '%s\n%s' "$pkg" "$SELECTED_FORMULAE")"
 done
 
-###############################################################################
-# 4. Select casks
-###############################################################################
 pick_packages "Select casks to install" CASKS
 SELECTED_CASKS="$PICKED"
 
@@ -145,9 +123,6 @@ for group in ${CASK_GROUP_NAMES[@]+"${CASK_GROUP_NAMES[@]}"}; do
     fi
 done
 
-###############################################################################
-# 5. Select macOS defaults tier
-###############################################################################
 if [[ "$NON_INTERACTIVE" -eq 1 ]]; then
     DEFAULTS_CHOICE="Core + Extended"
 else
@@ -159,9 +134,6 @@ else
         gum choose --header "macOS defaults tier")"
 fi
 
-###############################################################################
-# 6. Summary & confirm
-###############################################################################
 show_summary() {
     local formulae_list cask_list
     formulae_list="${SELECTED_FORMULAE:-None}"
@@ -184,25 +156,16 @@ if [[ "$NON_INTERACTIVE" -eq 0 ]]; then
     gum confirm "Proceed with installation?" || exit 0
 fi
 
-###############################################################################
-# 7. Install packages
-###############################################################################
 export SELECTED_FORMULAE SELECTED_CASKS
 . "$DOTFILES_DIR/scripts/brew.sh"
 . "$DOTFILES_DIR/scripts/node.sh"
 
-###############################################################################
-# 8. Symlinks (always all)
-###############################################################################
 if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "[dry-run] source symlinks.sh"
 else
     . "$DOTFILES_DIR/scripts/symlinks.sh"
 fi
 
-###############################################################################
-# 9. macOS defaults
-###############################################################################
 defaults_args=()
 case "$DEFAULTS_CHOICE" in
     "Core only") defaults_args=(--core-only) ;;
@@ -218,9 +181,6 @@ if [[ "$DEFAULTS_CHOICE" != "Skip" ]]; then
     . "$DOTFILES_DIR/macos/defaults.sh" ${defaults_args[@]+"${defaults_args[@]}"}
 fi
 
-###############################################################################
-# 10. Dock
-###############################################################################
 if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "[dry-run] source dock.sh"
 else

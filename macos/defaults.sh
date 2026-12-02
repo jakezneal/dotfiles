@@ -1,22 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-###############################################################################
-# macOS Tahoe setup defaults (Core + Extended + optional Risky/System)
-#
-# Goals:
-# - CORE: stable, per-user UI defaults that tend to keep working across macOS.
-# - EXTENDED: extra UI polish and “nice to have” app prefs (still low-risk),
-#             but more likely to drift across versions.
-# - RISKY/SYSTEM: system-wide or side-effect-prone tweaks (OFF by default).
-#
 # Usage:
 #   ./defaults.sh                 # CORE + EXTENDED
 #   ./defaults.sh --core-only     # CORE only
 #   ./defaults.sh --risk          # CORE + EXTENDED + RISKY/SYSTEM
 #   ./defaults.sh --no-extended   # CORE only (same as --core-only)
 #   ./defaults.sh --dry-run       # print what would run
-###############################################################################
 
 CORE=1
 EXTENDED=1
@@ -70,9 +60,6 @@ as_user() {
     fi
 }
 
-###############################################################################
-# Helpers
-###############################################################################
 set_default_browser_bundleid() {
     local bundle_id="$1"
     local ls_plist="${HOME}/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"
@@ -155,13 +142,9 @@ with open(path, "wb") as f:
 PY
 }
 
-###############################################################################
-# CORE
-###############################################################################
 if [[ "$CORE" -eq 1 ]]; then
     echo "== CORE =="
 
-    # General UI/UX
     as_user defaults write NSGlobalDomain AppleShowScrollBars -string "Always"
     as_user defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode -bool true
     as_user defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode2 -bool true
@@ -171,11 +154,9 @@ if [[ "$CORE" -eq 1 ]]; then
     as_user defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
     as_user defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
 
-    # Dark Mode (best-effort)
     as_user /usr/bin/osascript -e \
         'tell application "System Events" to tell appearance preferences to set dark mode to true' || true
 
-    # Trackpad / keyboard / input (stable-ish)
     as_user defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
     as_user defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
     as_user defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
@@ -184,7 +165,6 @@ if [[ "$CORE" -eq 1 ]]; then
     as_user defaults write NSGlobalDomain KeyRepeat -int 2
     as_user defaults write NSGlobalDomain InitialKeyRepeat -int 15
 
-    # Screenshots
     # Saved to iCloud Drive so screenshots sync across Macs
     screenshots_dir="${HOME}/Library/Mobile Documents/com~apple~CloudDocs/Screenshots"
     run mkdir -p "${screenshots_dir}"
@@ -196,7 +176,6 @@ if [[ "$CORE" -eq 1 ]]; then
     as_user defaults write com.apple.screensaver askForPassword -int 1
     as_user defaults write com.apple.screensaver askForPasswordDelay -int 0
 
-    # Finder (safe toggles)
     as_user defaults write com.apple.finder QuitMenuItem -bool true
     as_user defaults write com.apple.finder AppleShowAllFiles -bool true
     as_user defaults write NSGlobalDomain AppleShowAllExtensions -bool true
@@ -211,26 +190,23 @@ if [[ "$CORE" -eq 1 ]]; then
     run sudo chflags nohidden /Volumes || true
     as_user defaults write com.apple.finder FXPreferredViewStyle -string "clmv"
 
-    # Dock / Mission Control (safe toggles)
     as_user defaults write com.apple.dock autohide -bool true
     as_user defaults write com.apple.dock mru-spaces -bool false
-    # Your requested: Turn off "Show suggested and recent apps in Dock"
+    # Turn off "Show suggested and recent apps in Dock"
     as_user defaults write com.apple.dock show-recents -bool false || true
 
-    # Control Center / Menu Bar (modern)
-    # (Keep Bluetooth/Sound visible; adjust if you don’t want these.)
     as_user defaults -currentHost write com.apple.controlcenter Bluetooth -int 18 || true
     as_user defaults -currentHost write com.apple.controlcenter Sound -int 18 || true
     as_user defaults -currentHost write com.apple.controlcenter BatteryShowPercentage -bool true || true
 
-    # Your requested: remove Wi-Fi + Spotlight from menu bar
+    # remove Wi-Fi + Spotlight from menu bar
     as_user defaults -currentHost write com.apple.controlcenter WiFi -int 24 || true
     as_user defaults -currentHost write com.apple.controlcenter Spotlight -int 24 || true
 
-    # Your requested: “Click wallpaper to show desktop” -> “Only in Stage Manager”
+    # “Click wallpaper to show desktop” -> “Only in Stage Manager”
     as_user defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -int 0 || true
 
-    # Your requested: Default web browser -> Arc
+    # Default web browser -> Arc
     if [[ -d "/Applications/Arc.app" ]]; then
         # Arc bundle id is typically: company.thebrowser.Browser
         set_default_browser_bundleid "company.thebrowser.Browser" || true
@@ -238,34 +214,28 @@ if [[ "$CORE" -eq 1 ]]; then
         echo "Arc.app not found in /Applications; skipping default browser change."
     fi
 
-    # Your requested: Display sleep timers (battery / power adapter)
+    # Display sleep timers (battery / power adapter)
     run sudo /usr/bin/pmset -b displaysleep 5
     run sudo /usr/bin/pmset -c displaysleep 30
 
-    # Your requested: Turn off “Automatically adjust brightness”
+    # Turn off “Automatically adjust brightness”
     # (best-effort; ignored on Macs without ambient light sensor or if restricted)
     run sudo /usr/bin/defaults write /Library/Preferences/com.apple.iokit.AmbientLightSensor "Automatic Display Enabled" -bool false || true
 
-    # Your requested: Disable Spotlight keyboard shortcuts
+    # Disable Spotlight keyboard shortcuts
     # - Show Spotlight search (Cmd+Space): 64
     # - Show Finder search window (Opt+Cmd+Space): 65
     disable_symbolic_hotkey 64 || true
     disable_symbolic_hotkey 65 || true
 
-    # Time Machine (safe)
     as_user defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
 
-    # Photos (safe)
     as_user defaults -currentHost write com.apple.ImageCapture disableHotPlug -bool true || true
 fi
 
-###############################################################################
-# EXTENDED (nice-to-have; may drift across macOS versions)
-###############################################################################
 if [[ "$EXTENDED" -eq 1 ]]; then
     echo "== EXTENDED =="
 
-    # Dock animation tweaks (can feel “off” after major updates; hence extended)
     as_user defaults write com.apple.dock autohide-delay -float 0 || true
     as_user defaults write com.apple.dock autohide-time-modifier -float 0 || true
     as_user defaults write com.apple.dock launchanim -bool false || true
@@ -274,7 +244,6 @@ if [[ "$EXTENDED" -eq 1 ]]; then
     as_user defaults write com.apple.dock tilesize -int 36 || true
     as_user defaults write com.apple.dock mineffect -string "scale" || true
 
-    # Finder disk image + auto-open (often still works, sometimes ignored)
     as_user defaults write com.apple.frameworks.diskimages skip-verify -bool true || true
     as_user defaults write com.apple.frameworks.diskimages skip-verify-locked -bool true || true
     as_user defaults write com.apple.frameworks.diskimages skip-verify-remote -bool true || true
@@ -282,11 +251,6 @@ if [[ "$EXTENDED" -eq 1 ]]; then
     as_user defaults write com.apple.frameworks.diskimages auto-open-rw-root -bool true || true
     as_user defaults write com.apple.finder OpenWindowForNewRemovableDisk -bool true || true
 
-    # “Deep” Finder view tuning (brittle; Finder can overwrite these)
-    # Uncomment if you really want them:
-    # as_user /usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:showItemInfo true" "${HOME}/Library/Preferences/com.apple.finder.plist" || true
-
-    # Activity Monitor (purely cosmetic)
     as_user defaults write com.apple.ActivityMonitor OpenMainWindow -bool true || true
     as_user defaults write com.apple.ActivityMonitor IconType -int 5 || true
     as_user defaults write com.apple.ActivityMonitor ShowCategory -int 0 || true
@@ -299,15 +263,11 @@ if [[ "$EXTENDED" -eq 1 ]]; then
     as_user defaults write com.apple.SoftwareUpdate CriticalUpdateInstall -int 1 || true
     as_user defaults write com.apple.commerce AutoUpdate -bool true || true
 
-    # Safari small quality-of-life (optional)
     as_user defaults write com.apple.Safari IncludeDevelopMenu -bool true || true
     as_user defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true || true
     as_user defaults write com.apple.Safari AutoOpenSafeDownloads -bool false || true
 fi
 
-###############################################################################
-# RISKY / SYSTEM-WIDE (OFF by default)
-###############################################################################
 if [[ "$RISK" -eq 1 ]]; then
     echo "== RISKY/SYSTEM =="
 
@@ -330,9 +290,6 @@ if [[ "$RISK" -eq 1 ]]; then
     run sudo /usr/sbin/nvram SystemAudioVolume=" " || true
 fi
 
-###############################################################################
-# Apply changes
-###############################################################################
 echo "== RESTARTING UI SERVICES =="
 run killall Finder >/dev/null 2>&1 || true
 run killall Dock >/dev/null 2>&1 || true

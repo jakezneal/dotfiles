@@ -15,7 +15,6 @@ cl() {
         esac
     done
 
-    # Already inside a profile (e.g. via SSH): use it without prompting
     if [[ -z "$profile" && -n "$CLAUDE_CONFIG_DIR" && -d "$CLAUDE_CONFIG_DIR" ]]; then
         echo "🚀 Launching Claude [${CLAUDE_CONFIG_DIR:t}]..."
         command claude "${args[@]}"

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Package definitions
 
-# Required formulae
 REQUIRED_FORMULAE=(
     dockutil
 )
 
-# Selectable formulae
 FORMULAE=(
     composer
     fnm
@@ -20,7 +18,6 @@ FORMULAE=(
     wget
 )
 
-# Selectable casks
 CASKS=(
     1password
     claude
@@ -46,8 +43,5 @@ CASKS=(
     zoom
 )
 
-###############################################################################
-# Cask group options
-###############################################################################
 # Either/or groups are currently unused (see README for how to add one)
 CASK_GROUP_NAMES=()

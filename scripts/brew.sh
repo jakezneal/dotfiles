@@ -9,7 +9,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 run brew update
 run brew upgrade
 
-# --- Formulae ---
 if [[ -n "${SELECTED_FORMULAE:-}" ]]; then
     while IFS= read -r formula; do
         [[ -z "$formula" ]] && continue
@@ -17,7 +16,6 @@ if [[ -n "${SELECTED_FORMULAE:-}" ]]; then
     done <<<"$SELECTED_FORMULAE"
 fi
 
-# --- Casks ---
 if [[ -n "${SELECTED_CASKS:-}" ]]; then
     while IFS= read -r cask; do
         [[ -z "$cask" ]] && continue

@@ -20,7 +20,6 @@ for file in "${ZDOTDIR:-$HOME}"/.{exports,aliases}; do
 done;
 unset file;
 
-# Keep PATH free of duplicate entries
 typeset -U path
 
 # Starship prompt. Loaded after .exports so ~/.local/bin is on PATH.
@@ -41,7 +40,6 @@ if command -v starship >/dev/null 2>&1; then
 	unset _starship_cache
 fi
 
-# Topic files (node, claude, jarvis, ...), loaded alphabetically
 for file in "${ZDOTDIR:-$HOME}"/.zsh.d/*.zsh(N); do
 	source "$file"
 done
