@@ -47,5 +47,13 @@ for file in "${ZDOTDIR:-$HOME}"/.zsh.d/*.zsh(N); do
 done
 unset file
 
+# Attach to (or create) the "main" tmux session on remote logins (ssh/mosh), so a
+# reconnect drops straight back into the running session. Skipped when already in
+# tmux, in IDE terminals, or in non-interactive shells.
+if [[ -o interactive && -n "$SSH_CONNECTION" && -z "$TMUX" && "$TERM_PROGRAM" != "vscode" ]] \
+	&& command -v tmux >/dev/null 2>&1; then
+	exec tmux new-session -A -s main
+fi
+
 # Machine-specific or experimental settings (not tracked in this repo)
 [ -r ~/.zshrc.local ] && source ~/.zshrc.local
