@@ -1,5 +1,5 @@
-# SSH to Jarvis using a named profile (a "Host jarvis-<name>" entry in ~/.ssh/config).
-# Usage: jarvis [<name> | --client <name>] [ssh args/command...]
+# Mosh to Jarvis using a named profile (a "Host jarvis-<name>" entry in ~/.ssh/config).
+# Usage: jarvis [<name> | --client <name>] [remote command...]
 jarvis() {
     local client=""
     local args=()
@@ -39,6 +39,15 @@ jarvis() {
         return 1
     fi
 
-    echo "🔌 Connecting to Jarvis [$client]..."
-    command ssh "jarvis-$client" "${args[@]}"
+    if ! command -v mosh >/dev/null 2>&1; then
+        echo "⚠️ mosh is not installed (brew install mosh)"
+        return 1
+    fi
+
+    echo "🔌 Connecting to Jarvis [$client] via Mosh..."
+    if [[ ${#args[@]} -gt 0 ]]; then
+        command mosh "jarvis-$client" -- "${args[@]}"
+    else
+        command mosh "jarvis-$client"
+    fi
 }
