@@ -1,7 +1,9 @@
 # Mosh to Jarvis using a named profile (a "Host jarvis-<name>" entry in ~/.ssh/config).
-# Usage: jarvis [<name> | --client <name>] [remote command...]
+# Attaches to (or creates) the named tmux session on Jarvis, defaulting to "main".
+# Usage: jarvis [<name> | --client <name>] [session] [-- remote command...]
 jarvis() {
     local client=""
+    local session=""
     local args=()
 
     local profiles=()
@@ -23,9 +25,23 @@ jarvis() {
         case "$1" in
             --client)   client="$2"; shift 2 ;;
             --client=*) client="${1#*=}"; shift ;;
-            *)          args+=("$1"); shift ;;
+            --)         shift; args=("$@"); break ;;
+            -*)         echo "⚠️ Unknown option '$1'"; return 1 ;;
+            *)
+                if [[ -n "$session" ]]; then
+                    echo "⚠️ Unexpected argument '$1' (use -- to run a remote command)"
+                    return 1
+                fi
+                session="$1"; shift ;;
         esac
     done
+
+    # Restrict to characters tmux treats literally (no ':' or '.', which are target separators)
+    session="${session:-main}"
+    if [[ ! "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        echo "⚠️ Invalid session name '$session' (use letters, numbers, - and _)"
+        return 1
+    fi
 
     if [[ -z "$client" ]]; then
         echo "Select Jarvis profile:"
@@ -44,10 +60,11 @@ jarvis() {
         return 1
     fi
 
-    echo "🔌 Connecting to Jarvis [$client] via Mosh..."
     if [[ ${#args[@]} -gt 0 ]]; then
+        echo "🔌 Running on Jarvis [$client] via Mosh..."
         command mosh "jarvis-$client" -- "${args[@]}"
     else
-        command mosh "jarvis-$client"
+        echo "🔌 Connecting to Jarvis [$client], tmux session '$session', via Mosh..."
+        command mosh "jarvis-$client" -- tmux new-session -A -s "$session"
     fi
 }
