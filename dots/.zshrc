@@ -47,8 +47,9 @@ unset file
 
 # Attach to (or create) the "main" tmux session on remote logins (ssh/mosh), so a
 # reconnect drops straight back into the running session. Skipped when already in
-# tmux, in IDE terminals, or in non-interactive shells.
-if [[ -o interactive && -n "$SSH_CONNECTION" && -z "$TMUX" && "$TERM_PROGRAM" != "vscode" ]] \
+# tmux, in IDE terminals, in non-interactive shells, or without a terminal (as when
+# VS Code reads the shell environment).
+if [[ -o interactive && -t 0 && -t 1 && -n "$SSH_CONNECTION" && -z "$TMUX" && "$TERM_PROGRAM" != "vscode" ]] \
 	&& command -v tmux >/dev/null 2>&1; then
 	exec tmux new-session -A -s main
 fi
