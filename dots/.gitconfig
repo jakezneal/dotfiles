@@ -14,3 +14,7 @@
 
 [init]
 	defaultBranch = main
+
+# Machine-specific settings (not tracked in this repo). Keep last so they take precedence.
+[include]
+	path = ~/.config/git/config.local

@@ -29,7 +29,8 @@ make lint    # shellcheck + shfmt + zsh syntax checks
 make format  # apply shfmt formatting
 ```
 
-Machine-specific or experimental shell settings go in `~/.zshrc.local` (not tracked).
+Machine-specific or experimental shell settings go in `~/.zshrc.local`, and machine-specific Git
+settings in `~/.config/git/config.local` (neither is tracked).
 
 ## Adding an either/or cask group
 
