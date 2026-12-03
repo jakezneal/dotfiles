@@ -1,59 +1,25 @@
-# Mosh to Jarvis using a named profile (a "Host jarvis-<name>" entry in ~/.ssh/config).
-# Attaches to (or creates) the named tmux session on Jarvis, defaulting to "main".
-# Usage: jarvis [<name> | --client <name>] [session] [-- remote command...]
+# Mosh to Jarvis (a "Host jarvis" entry in ~/.ssh/config) and attach to a per-project
+# tmux session that uses the matching Claude account.
+# Usage: jarvis <client> [repo[/subfolder...]]
+# Each path gets its own session, so a repo can have one at its root and others in subfolders.
+#   jarvis personal dotfiles   ~/Code/personal/dotfiles, "personal" account
+#   jarvis google site         ~/Code/clients/google/site, "google" account
+#   jarvis google site/web     ~/Code/clients/google/site/web, "google" account
 jarvis() {
-    local client=""
-    local session=""
-    local args=()
-
-    local profiles=()
-    if [[ -f "$HOME/.ssh/config" ]]; then
-        profiles=(${(f)"$(awk '$1 == "Host" { for (i = 2; i <= NF; i++) if ($i ~ /^jarvis-/ && $i !~ /[*?!]/) print substr($i, 8) }' "$HOME/.ssh/config")"})
-    fi
-
-    if [[ ${#profiles[@]} -eq 0 ]]; then
-        echo "⚠️ No 'Host jarvis-<name>' entries found in ~/.ssh/config"
+    if [[ $# -lt 1 || $# -gt 2 ]]; then
+        echo "Usage: jarvis <client> [repo[/subfolder...]]"
         return 1
     fi
 
-    if [[ $# -gt 0 && -n "${profiles[(r)$1]}" ]]; then
-        client="$1"
-        shift
-    fi
-
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --client)   client="$2"; shift 2 ;;
-            --client=*) client="${1#*=}"; shift ;;
-            --)         shift; args=("$@"); break ;;
-            -*)         echo "⚠️ Unknown option '$1'"; return 1 ;;
-            *)
-                if [[ -n "$session" ]]; then
-                    echo "⚠️ Unexpected argument '$1' (use -- to run a remote command)"
-                    return 1
-                fi
-                session="$1"; shift ;;
-        esac
+    local client="$1" repo="${2%/}"
+    local part parts=("$client")
+    [[ $# -eq 2 ]] && parts+=("${(@s:/:)repo}")
+    for part in "${parts[@]}"; do
+        if [[ ! "$part" =~ '^[A-Za-z0-9_.-]+$' || "$part" == (.|..) ]]; then
+            echo "⚠️ Invalid name '$part' (use letters, numbers, ., - and _)"
+            return 1
+        fi
     done
-
-    # Restrict to characters tmux treats literally (no ':' or '.', which are target separators)
-    session="${session:-main}"
-    if [[ ! "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
-        echo "⚠️ Invalid session name '$session' (use letters, numbers, - and _)"
-        return 1
-    fi
-
-    if [[ -z "$client" ]]; then
-        echo "Select Jarvis profile:"
-        select choice in "${profiles[@]}"; do
-            [[ -n "$choice" ]] && client="$choice" && break
-        done
-    fi
-
-    if [[ -z "${profiles[(r)$client]}" ]]; then
-        echo "⚠️ Profile '$client' (Host jarvis-$client) not found in ~/.ssh/config"
-        return 1
-    fi
 
     if ! command -v mosh >/dev/null 2>&1; then
         echo "⚠️ mosh is not installed (brew install mosh)"
@@ -63,12 +29,63 @@ jarvis() {
     # Mosh starts the server over non-interactive ssh, which has a minimal PATH on macOS,
     # so add the Homebrew locations (single quotes: $PATH must expand on the remote side)
     local server='env PATH=/usr/local/bin:/opt/homebrew/bin:$PATH mosh-server'
+    local remote='source "$ZDOTDIR/.zsh.d/jarvis.zsh" && _jarvis_attach "$@"'
 
-    if [[ ${#args[@]} -gt 0 ]]; then
-        echo "🔌 Running on Jarvis [$client] via Mosh..."
-        command mosh --server="$server" "jarvis-$client" -- "${args[@]}"
-    else
-        echo "🔌 Connecting to Jarvis [$client], tmux session '$session', via Mosh..."
-        command mosh --server="$server" "jarvis-$client" -- tmux new-session -A -s "$session"
-    fi
+    echo "🔌 Connecting to Jarvis [$client${repo:+/$repo}] via Mosh..."
+    command mosh --server="$server" jarvis -- zsh -c "$remote" jarvis "$client" ${repo:+"$repo"}
 }
+
+# Runs on Jarvis. Attaches to the project's tmux session, or creates it in the directory
+# it was last in. Mosh can't forward environment variables (ssh SetEnv), so the Claude
+# account is set on the session here.
+_jarvis_attach() {
+    local client="$1" repo="$2"
+    local root="$HOME/Code/clients/$client"
+    [[ "$client" == personal ]] && root="$HOME/Code/personal"
+    [[ -n "$repo" ]] && root="$root/$repo"
+    local account="$HOME/.claude/accounts/$client"
+
+    if [[ ! -d "$root" ]]; then
+        _jarvis_fail "Folder $root not found on Jarvis"
+        return 1
+    fi
+
+    if [[ ! -d "$account" ]]; then
+        _jarvis_fail "Claude account $account not found on Jarvis"
+        return 1
+    fi
+
+    # tmux doesn't allow '.' in session names
+    local key="$client${repo:+/$repo}"
+    local session="${key//./_}"
+
+    local dir="$root" saved=""
+    local state="${XDG_STATE_HOME:-$HOME/.local/state}/jarvis/${session//\//:}"
+    [[ -r "$state" ]] && saved="$(<"$state")"
+    [[ -n "$saved" && -d "$saved" ]] && dir="$saved"
+
+    # -c and -e only apply when the session is created; an existing one is left as it is
+    exec tmux new-session -A -s "$session" -c "$dir" \
+        -e "CLAUDE_CONFIG_DIR=$account" -e "JARVIS_SESSION=$session"
+}
+
+# Mosh clears the screen when the remote command exits, so wait before closing
+_jarvis_fail() {
+    echo "⚠️ $1"
+    read -r "?Press Enter to close..."
+}
+
+# Inside a jarvis session, remember the current directory so that the session starts
+# there again after it has been exited (or Jarvis has rebooted)
+if [[ -o interactive && -n "$JARVIS_SESSION" ]]; then
+    _jarvis_save_dir() {
+        (( ZSH_SUBSHELL )) && return
+        local state="${XDG_STATE_HOME:-$HOME/.local/state}/jarvis/${JARVIS_SESSION//\//:}"
+        mkdir -p "${state:h}" && print -r -- "$PWD" >| "$state"
+    }
+    autoload -Uz add-zsh-hook
+    # preexec makes the pane you last ran a command in win over one you cd'd in earlier
+    add-zsh-hook chpwd _jarvis_save_dir
+    add-zsh-hook preexec _jarvis_save_dir
+    add-zsh-hook zshexit _jarvis_save_dir
+fi
