@@ -1,21 +1,23 @@
 # Mosh to Jarvis (a "Host jarvis" entry in ~/.ssh/config) and attach to a per-project
 # tmux session that uses the matching Claude account, or open the folder in VS Code.
-# Usage: jarvis <client> [repo[/subfolder...]] [--code [--profile <name>]]
+# Usage: jarvis <client> [repo[/subfolder...]] [--session <name> | --code [--profile <name>]]
 # Each path gets its own session, so a repo can have one at its root and others in subfolders.
+# --session adds a name to the session's, for a second session in the same folder.
 #   jarvis personal dotfiles          ~/Code/personal/dotfiles, "personal" account
 #   jarvis google site                ~/Code/clients/google/site, "google" account
 #   jarvis google site/web            ~/Code/clients/google/site/web, "google" account
+#   jarvis personal dotfiles --session roles   a separate "personal/dotfiles-roles" session in the same folder
 #   jarvis personal dotfiles --code   open ~/Code/personal/dotfiles in VS Code over Remote-SSH
 #   jarvis personal dotfiles --code --profile Terraform   ...using the "Terraform" VS Code profile
 jarvis() {
-    local usage="Usage: jarvis <client> [repo[/subfolder...]] [--code [--profile <name>]]"
-    local -a code profile
-    if ! zparseopts -D -E -F -- -code=code -profile:=profile 2>/dev/null; then
+    local usage="Usage: jarvis <client> [repo[/subfolder...]] [--session <name> | --code [--profile <name>]]"
+    local -a code profile session_opt
+    if ! zparseopts -D -E -F -- -code=code -profile:=profile -session:=session_opt 2>/dev/null; then
         echo "$usage"
         return 1
     fi
     # Accept both "--profile name" and "--profile=name"
-    local vscode_profile="${profile[-1]#=}"
+    local vscode_profile="${profile[-1]#=}" name="${session_opt[-1]#=}"
 
     if [[ $# -lt 1 || $# -gt 2 ]]; then
         echo "$usage"
@@ -32,9 +34,20 @@ jarvis() {
         return 1
     fi
 
+    if [[ -n "$session_opt" && -n "$code" ]]; then
+        echo "⚠️ --session doesn't apply with --code"
+        return 1
+    fi
+
+    if [[ -n "$session_opt" && -z "$name" ]]; then
+        echo "⚠️ --session needs a session name"
+        return 1
+    fi
+
     local client="$1" repo="${2%/}"
     local part parts=("$client")
     [[ $# -eq 2 ]] && parts+=("${(@s:/:)repo}")
+    [[ -n "$name" ]] && parts+=("$name")
     for part in "${parts[@]}"; do
         if [[ ! "$part" =~ '^[A-Za-z0-9_.-]+$' || "$part" == (.|..) ]]; then
             echo "⚠️ Invalid name '$part' (use letters, numbers, ., - and _)"
@@ -57,8 +70,11 @@ jarvis() {
     local server='env PATH=/usr/local/bin:/opt/homebrew/bin:$PATH mosh-server'
     local remote='source "$ZDOTDIR/.zsh.d/jarvis.zsh" && _jarvis_attach "$@"'
 
-    echo "🔌 Connecting to Jarvis [$client${repo:+/$repo}] via Mosh..."
-    command mosh --server="$server" jarvis -- zsh -c "$remote" jarvis "$client" ${repo:+"$repo"}
+    # The session is named after the folder, with any --session name appended
+    local session="$client${repo:+/$repo}${name:+-$name}"
+
+    echo "🔌 Connecting to Jarvis [$client${repo:+/$repo}${name:+ as $name}] via Mosh..."
+    command mosh --server="$server" jarvis -- zsh -c "$remote" jarvis "$session" "$client" ${repo:+"$repo"}
 }
 
 # Opens the project folder on Jarvis in VS Code (Remote-SSH)
@@ -85,7 +101,7 @@ _jarvis_code() {
 # it was last in. Mosh can't forward environment variables (ssh SetEnv), so the Claude
 # account is set on the session here.
 _jarvis_attach() {
-    local client="$1" repo="$2"
+    local key="$1" client="$2" repo="$3"
     local root="$HOME/Code/clients/$client"
     [[ "$client" == personal ]] && root="$HOME/Code/personal"
     [[ -n "$repo" ]] && root="$root/$repo"
@@ -102,7 +118,6 @@ _jarvis_attach() {
     fi
 
     # tmux doesn't allow '.' in session names
-    local key="$client${repo:+/$repo}"
     local session="${key//./_}"
 
     local dir="$root" saved=""
