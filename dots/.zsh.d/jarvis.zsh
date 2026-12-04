@@ -1,13 +1,34 @@
 # Mosh to Jarvis (a "Host jarvis" entry in ~/.ssh/config) and attach to a per-project
-# tmux session that uses the matching Claude account.
-# Usage: jarvis <client> [repo[/subfolder...]]
+# tmux session that uses the matching Claude account, or open the folder in VS Code.
+# Usage: jarvis <client> [repo[/subfolder...]] [--code [--profile <name>]]
 # Each path gets its own session, so a repo can have one at its root and others in subfolders.
-#   jarvis personal dotfiles   ~/Code/personal/dotfiles, "personal" account
-#   jarvis google site         ~/Code/clients/google/site, "google" account
-#   jarvis google site/web     ~/Code/clients/google/site/web, "google" account
+#   jarvis personal dotfiles          ~/Code/personal/dotfiles, "personal" account
+#   jarvis google site                ~/Code/clients/google/site, "google" account
+#   jarvis google site/web            ~/Code/clients/google/site/web, "google" account
+#   jarvis personal dotfiles --code   open ~/Code/personal/dotfiles in VS Code over Remote-SSH
+#   jarvis personal dotfiles --code --profile Terraform   ...using the "Terraform" VS Code profile
 jarvis() {
+    local usage="Usage: jarvis <client> [repo[/subfolder...]] [--code [--profile <name>]]"
+    local -a code profile
+    if ! zparseopts -D -E -F -- -code=code -profile:=profile 2>/dev/null; then
+        echo "$usage"
+        return 1
+    fi
+    # Accept both "--profile name" and "--profile=name"
+    local vscode_profile="${profile[-1]#=}"
+
     if [[ $# -lt 1 || $# -gt 2 ]]; then
-        echo "Usage: jarvis <client> [repo[/subfolder...]]"
+        echo "$usage"
+        return 1
+    fi
+
+    if [[ -n "$profile" && -z "$code" ]]; then
+        echo "⚠️ --profile only applies with --code"
+        return 1
+    fi
+
+    if [[ -n "$profile" && -z "$vscode_profile" ]]; then
+        echo "⚠️ --profile needs a VS Code profile name"
         return 1
     fi
 
@@ -21,6 +42,11 @@ jarvis() {
         fi
     done
 
+    if [[ -n "$code" ]]; then
+        _jarvis_code "$client" "$repo" "$vscode_profile"
+        return
+    fi
+
     if ! command -v mosh >/dev/null 2>&1; then
         echo "⚠️ mosh is not installed (brew install mosh)"
         return 1
@@ -33,6 +59,26 @@ jarvis() {
 
     echo "🔌 Connecting to Jarvis [$client${repo:+/$repo}] via Mosh..."
     command mosh --server="$server" jarvis -- zsh -c "$remote" jarvis "$client" ${repo:+"$repo"}
+}
+
+# Opens the project folder on Jarvis in VS Code (Remote-SSH)
+_jarvis_code() {
+    local client="$1" repo="$2" vscode_profile="$3"
+
+    if ! command -v code >/dev/null 2>&1; then
+        echo "⚠️ The VS Code CLI is not installed (Command Palette: Shell Command: Install 'code' command in PATH)"
+        return 1
+    fi
+
+    local dir=~/Code/clients/$client
+    [[ "$client" == personal ]] && dir=~/Code/personal
+    [[ -n "$repo" ]] && dir="$dir/$repo"
+
+    local -a args=(--remote ssh-remote+jarvis)
+    [[ -n "$vscode_profile" ]] && args+=(--profile "$vscode_profile")
+
+    echo "🧑‍💻 Opening Jarvis [$client${repo:+/$repo}] in VS Code${vscode_profile:+ (profile: $vscode_profile)}..."
+    command code "${args[@]}" "$dir"
 }
 
 # Runs on Jarvis. Attaches to the project's tmux session, or creates it in the directory
